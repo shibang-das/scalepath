@@ -1,0 +1,38 @@
+[
+  {
+    "id": "bounded-reads", "title": "Bound collection reads before increasing traffic",
+    "tags": ["database", "pagination", "findAll", "bounded", "reads", "memory", "controller"],
+    "appliesWhen": "A collection query may materialize an unbounded result. Verify the receiver is a data repository and the endpoint is on a relevant traffic path.",
+    "recommendation": "Use bounded Pageable or a cursor with stable ordering. Cap page size and inspect the actual query plan before proposing an index. The supported patch changes only direct controller-to-JpaRepository list endpoints; other cases require manual refactoring.",
+    "tradeoff": "Pagination changes the API response contract. Page totals may add a costly count query; consider Slice or keyset pagination for deep traversal.",
+    "validation": "Test default and excessive page sizes, stable ordering, client compatibility, query counts, and memory under representative data volume.",
+    "source": "https://docs.spring.io/spring-data/commons/reference/repositories/query-methods-details.html"
+  },
+  {
+    "id": "database-budget", "title": "Budget database connections across application replicas",
+    "tags": ["database", "jdbc", "jpa", "pool", "connections", "replicas", "hikari", "budget"],
+    "appliesWhen": "Maven declares JPA or JDBC. This signals data access, but does not establish the production database engine, topology, or a current bottleneck.",
+    "recommendation": "Measure connection wait, active connections, transaction duration, and database CPU. Keep replicas multiplied by maximumPoolSize within the database connection budget after reserving operational headroom. Tune from observed throughput instead of increasing pools with user counts.",
+    "tradeoff": "Larger pools can increase contention. Replicas add connections even when request volume is unchanged; read replicas introduce consistency and routing decisions.",
+    "validation": "Load test realistic transactions and inspect pool wait time, database saturation, lock waits, and p95 latency before and after each change.",
+    "source": "https://github.com/brettwooldridge/HikariCP/wiki/About-Pool-Sizing"
+  },
+  {
+    "id": "stateless-api", "title": "Review session state before horizontal scaling",
+    "tags": ["session", "HttpSession", "stateless", "api", "replicas", "state", "controller"],
+    "appliesWhen": "Code references HttpSession. The existing deployment may already externalize sessions; inspect configuration before changing behavior.",
+    "recommendation": "Determine whether shared session storage is needed. Externalize required sessions with a supported store, or redesign authentication and application state with explicit revocation and lifecycle requirements. Test requests across multiple instances.",
+    "tradeoff": "A shared store adds latency and an availability dependency. Authentication changes require a dedicated security review and migration plan.",
+    "validation": "Test session continuity across instances, logout and expiry, instance termination, and shared-store failure.",
+    "source": "https://docs.spring.io/spring-session/reference/"
+  },
+  {
+    "id": "load-validation", "title": "Measure a baseline and scale the limiting resource",
+    "tags": ["load", "validation", "capacity", "baseline", "controller", "traffic", "latency", "rps"],
+    "appliesWhen": "The repository exposes an HTTP controller. Capacity cannot be inferred from source code or user counts alone.",
+    "recommendation": "Build a representative workload mix, seed realistic data, and measure throughput, p95 latency, errors, CPU, heap, database wait, and queue depth. Increase application replicas only after checking shared-state and database constraints.",
+    "tradeoff": "Synthetic tests can overstate capacity when they omit authentication, writes, skew, external APIs, or realistic data. A one-endpoint smoke test is not a capacity certification.",
+    "validation": "Run the exported k6 smoke script first, then extend it with authenticated flows, realistic reads and writes, gradual load increases, and failure tests in an isolated environment.",
+    "source": "https://grafana.com/docs/k6/latest/using-k6/thresholds/"
+  }
+]
