@@ -1,0 +1,40 @@
+name: Build and verify generated changes
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check browser script
+        run: node --check src/main/resources/static/app.js
+      - name: Build and run unit/API tests
+        run: ./mvnw -B verify
+      - name: Apply generated demo patch and test its behavior
+        run: python scripts/verify_demo.py
+      - name: Upload build and verification evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: scalepath-verification
+          path: |
+            target/surefire-reports/
+            work/demo-verification-*/catalog-tests.log
+            work/demo-verification-*/scalepath.log
+          retention-days: 7
