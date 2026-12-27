@@ -29,5 +29,9 @@ public final class Models {
                          String retrievalMethod) {}
     public record GithubRequest(@NotBlank @Pattern(regexp="[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+") String repository,
                                 @jakarta.validation.Valid @NotNull Workload workload) {}
-    public record SourceBundle(String name, Map<String, String> files, List<String> warnings) {}
+    public record SourceBundle(String name, Map<String, String> files, List<String> warnings, java.util.Set<String> paths) {
+        public SourceBundle(String name, Map<String, String> files, List<String> warnings) {
+            this(name, files, warnings, java.util.Set.copyOf(files.keySet()));
+        }
+    }
 }

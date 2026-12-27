@@ -33,6 +33,7 @@ public class RepositoryReader {
     public SourceBundle zip(InputStream input, String name) throws IOException {
         var files = new TreeMap<String, String>();
         var warnings = new ArrayList<String>();
+        var paths = new HashSet<String>();
         int entries = 0, total = 0;
         try (var zip = new ZipInputStream(input, StandardCharsets.UTF_8)) {
             ZipEntry entry;
@@ -42,6 +43,7 @@ public class RepositoryReader {
                 if (path.startsWith("/") || path.matches("^[A-Za-z]:.*") || Arrays.asList(path.split("/")).contains(".."))
                     throw new IllegalArgumentException("Archive contains an unsafe path.");
                 if (entry.isDirectory()) continue;
+                if (!paths.add(path)) throw new IllegalArgumentException("Archive contains duplicate paths.");
                 var buffer = new ByteArrayOutputStream();
                 byte[] chunk = new byte[8192];
                 int read;
@@ -68,11 +70,14 @@ public class RepositoryReader {
                 var normalized = new TreeMap<String, String>();
                 files.forEach((p, s) -> normalized.put(p.substring(prefix.length()), s));
                 files = normalized;
+                var normalizedPaths = new HashSet<String>();
+                for (String path : paths) normalizedPaths.add(path.startsWith(prefix) ? path.substring(prefix.length()) : path);
+                paths = normalizedPaths;
             }
         }
         if (files.size() > 1000) throw new IllegalArgumentException("MVP supports up to 1,000 source files.");
         warnings.add("Static analysis only: deployment, production traffic, SQL plans, and external services are unverified.");
-        return new SourceBundle(name, Collections.unmodifiableMap(files), warnings);
+        return new SourceBundle(name, Collections.unmodifiableMap(files), warnings, Set.copyOf(paths));
     }
 
     private static final class BoundedSubscriber implements HttpResponse.BodySubscriber<byte[]> {
