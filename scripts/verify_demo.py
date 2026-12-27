@@ -83,7 +83,31 @@ def main():
                 completed = subprocess.run(command, cwd=project, stdout=test_log, stderr=subprocess.STDOUT, creationflags=flags)
             if completed.returncode:
                 raise RuntimeError(f'Patched catalog tests failed; inspect {directory / "catalog-tests.log"}')
+            # Independently check Windows CRLF hunks, with Git line-ending conversion disabled.
+            crlf_project = directory / 'catalog-crlf'
+            crlf_project.mkdir()
+            crlf_zip = io.BytesIO()
+            with zipfile.ZipFile(io.BytesIO(source)) as original, zipfile.ZipFile(crlf_zip, 'w', zipfile.ZIP_DEFLATED) as converted:
+                for name in original.namelist():
+                    data = original.read(name).replace(b'\r\n', b'\n').replace(b'\n', b'\r\n')
+                    target = (crlf_project / name).resolve()
+                    if not target.is_relative_to(crlf_project.resolve()):
+                        raise RuntimeError('Unexpected demo archive path')
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    target.write_bytes(data)
+                    converted.writestr(name, data)
+            boundary = 'ScalePathCrlfVerificationBoundary'
+            multipart = ('--' + boundary + '\r\nContent-Disposition: form-data; name="file"; filename="catalog.zip"\r\nContent-Type: application/zip\r\n\r\n').encode() + crlf_zip.getvalue() + ('\r\n--' + boundary + '--\r\n').encode()
+            request = urllib.request.Request(origin + '/api/analyze/zip', data=multipart, headers={'Content-Type': 'multipart/form-data; boundary=' + boundary})
+            with urllib.request.urlopen(request, timeout=30) as response:
+                crlf_result = json.load(response)
+            crlf_patch = directory / 'crlf.patch'
+            crlf_patch.write_bytes(crlf_result['patch'].encode())
+            subprocess.run(['git', 'init', '-q'], cwd=crlf_project, check=True)
+            subprocess.run(['git', 'config', 'core.autocrlf', 'false'], cwd=crlf_project, check=True)
+            subprocess.run(['git', 'apply', '--check', str(crlf_patch)], cwd=crlf_project, check=True)
             print('PASS: generated patch applies, compiles, returns 20 records by default, caps excessive sizes at 100, and orders the next page correctly.')
+            print('PASS: generated patch also applies to CRLF source without Git line-ending conversion.')
             print('Verification artifacts:', directory)
         finally:
             process.terminate()

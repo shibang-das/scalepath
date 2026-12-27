@@ -24,7 +24,7 @@ public class BundleExporter {
         // Never overwrite existing generated files. A user must remove or reconcile them explicitly.
         var additions = new TreeMap<String, String>();
         additions.put(prefix + "architecture.mmd", report.architecture().mermaid());
-        additions.put(prefix + "report.json", mapper.writerWithDefaultPrettyPrinter().writeValueAsString(report) + "\n");
+        additions.put(prefix + "report.json", mapper.writerWithDefaultPrettyPrinter().writeValueAsString(report).replace("\r\n", "\n") + "\n");
         additions.put(prefix + "PLAN.md", markdown(report, notes));
         additions.put(prefix + "load-test.js", loadTest(report));
         additions.put(prefix + "source-fingerprints.sha256", fingerprints(source));
@@ -63,14 +63,21 @@ public class BundleExporter {
         var out = new StringBuilder("diff --git a/" + path + " b/" + path + "\n");
         if (original == null) out.append("new file mode 100644\n");
         out.append("--- ").append(original == null ? "/dev/null" : "a/" + path).append("\n+++ b/").append(path).append('\n');
-        var oldLines = original == null ? List.<String>of() : original.lines().toList();
-        var newLines = replacement.lines().toList();
+        var oldLines = original == null ? List.<String>of() : patchLines(original);
+        var newLines = patchLines(replacement);
         out.append("@@ -").append(oldLines.isEmpty() ? 0 : 1).append(',').append(oldLines.size()).append(" +1,").append(newLines.size()).append(" @@\n");
         oldLines.forEach(line -> out.append('-').append(line).append('\n'));
         if (original != null && !original.endsWith("\n") && !original.isEmpty()) out.append("\\ No newline at end of file\n");
         newLines.forEach(line -> out.append('+').append(line).append('\n'));
         if (!replacement.endsWith("\n") && !replacement.isEmpty()) out.append("\\ No newline at end of file\n");
         return out.toString();
+    }
+    private List<String> patchLines(String source) {
+        if (source.isEmpty()) return List.of();
+        // Keep CR bytes: stripping them breaks hunks against CRLF working-tree files.
+        var lines = new ArrayList<>(Arrays.asList(source.split("\n", -1)));
+        if (source.endsWith("\n")) lines.remove(lines.size() - 1);
+        return lines;
     }
     private String fingerprints(SourceBundle source) {
         try {

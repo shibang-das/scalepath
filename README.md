@@ -98,7 +98,7 @@ An analysis returns `{report, changedFiles, changeNotes, patch, bundleBase64}`. 
 python scripts/verify_demo.py
 ```
 
-The second command requires Python 3.10+, Git, and Maven on PATH (or `--maven /path/to/mvn`). It starts the built JAR temporarily, requests the bundled demo, applies the actual exported patch in an isolated directory under `work/`, and tests the changed Spring endpoint against H2. It verifies a default size of 20, a maximum size of 100, and stable next-page ordering. **It only builds the trusted bundled demo.** Verification artifacts remain under ignored `work/` for inspection.
+The second command requires Python 3.10+, Git, and Maven on PATH (or `--maven /path/to/mvn`). It starts the built JAR temporarily, requests the bundled demo, applies the actual exported patch in an isolated directory under `work/`, and tests the changed Spring endpoint against H2. It verifies a default size of 20, a maximum size of 100, stable next-page ordering, and patch applicability with Windows CRLF source. **It only builds the trusted bundled demo.** Verification artifacts remain under ignored `work/` for inspection.
 
 The test suite covers extraction evidence, demand calculations, retrieval relevance, malformed Java, XML external-entity rejection, archive traversal and size limits, input validation, ZIP/API flows, output bundles, and rewrite exclusions. GitHub Actions runs the suite and generated-patch integration check on Java 17.
 
@@ -106,7 +106,7 @@ The test suite covers extraction evidence, demand calculations, retrieval releva
 
 - Spring/Maven and Java class/interface analysis; no Gradle, Kotlin, full symbol solver, runtime tracing, or infrastructure discovery yet.
 - ZIP limit: 10 MB compressed, 24 MB expanded, 4,000 entries, 512 KB per entry, and 1,000 selected source files. Exclude build artifacts, vendor folders, and binaries.
-- Only Java sources and Maven dependency declarations are analyzed; tests, secrets/config values, and README instructions are excluded. Submitted code is never executed.
+- Only Java sources and Maven dependency declarations are analyzed; standard test directories, configuration files, and README instructions are excluded. Submitted code is never executed.
 - Processing is transient, without a database or application-level source persistence. The servlet container may spool multipart uploads temporarily. Generated patches contain the source of changed files; treat downloads accordingly.
 - GitHub URLs point to current `HEAD`, which can move. The bundle includes fingerprints of analyzed source text for review.
 - Binds to `127.0.0.1:8080` by default. **This is a local workbench without authentication.** Add authentication, isolation, quotas, and worker infrastructure before hosting it publicly. A public source repository is not a publicly deployed service.

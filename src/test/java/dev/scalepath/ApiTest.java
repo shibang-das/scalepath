@@ -74,4 +74,11 @@ class ApiTest {
         files = new TreeMap<>(source.files()); files.put("module/pom.xml", "<project/>");
         assertThat(patcher.rewrite(new SourceBundle("modules", files, List.of())).files()).isEmpty();
     }
+    @Test void preservesCarriageReturnsInPatchHunks() throws Exception {
+        var source = controller.demoSource(); var files = new TreeMap<String, String>();
+        source.files().forEach((path, text) -> files.put(path, text.replace("\r\n", "\n").replace("\n", "\r\n")));
+        var crlf = new SourceBundle("windows", files, List.of());
+        var result = exporter.export(crlf, planner.plan(crlf, new Workload(10000, 20, 5, 500)));
+        assertThat(result.patch()).contains("-package demo;\r\n", "+package demo;\r\n", "findAll(pageable)");
+    }
 }
