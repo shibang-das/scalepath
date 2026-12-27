@@ -30,6 +30,7 @@ public class PlanningService {
                 "Peak RPS = daily active users × requests per user per day ÷ 86,400 × peak multiplier.",
                 "The same request intensity and peak multiplier are used in all scenarios; workload mix and data size are not modeled.",
                 "Latency target is a test acceptance criterion, not a measured latency or server-count estimate.",
+                "HTTP request scenarios do not estimate concurrent sockets, room state, messaging fan-out, media bandwidth, or participant-minutes; model these separately for real-time applications.",
                 "No recommendation certifies capacity. Production telemetry, query plans, infrastructure, costs, and failure behavior require validation.",
                 "No microservices, cache, replicas, or sharding are added automatically based on user count."),
                 "BM25 over bundled original guidance; deterministic evidence-grounded synthesis; no LLM or embeddings required.");

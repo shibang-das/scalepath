@@ -25,7 +25,7 @@ public class BundleExporter {
         var additions = new TreeMap<String, String>();
         additions.put(prefix + "architecture.mmd", report.architecture().mermaid());
         additions.put(prefix + "report.json", mapper.writerWithDefaultPrettyPrinter().writeValueAsString(report).replace("\r\n", "\n") + "\n");
-        additions.put(prefix + "PLAN.md", markdown(report, notes));
+        additions.put(prefix + "PLAN.md", markdown(report, notes, source.files().containsKey("pom.xml")));
         additions.put(prefix + "load-test.js", loadTest(report));
         additions.put(prefix + "source-fingerprints.sha256", fingerprints(source));
         if (source.files().containsKey("pom.xml")) additions.put("src/main/resources/application-scalepath.yml", """
@@ -51,7 +51,7 @@ public class BundleExporter {
         var bytes = new ByteArrayOutputStream();
         try (var zip = new ZipOutputStream(bytes, StandardCharsets.UTF_8)) {
             put(zip, "changes.patch", patch.toString());
-            put(zip, "REVIEW.md", "# Review this bundle\n\nRun `git apply --check changes.patch` in the exact analyzed checkout, review the patch, then `git apply changes.patch`. Use a branch. Run your own tests and activate the scalepath profile only after review.\n\n" + String.join("\n\n", notes) + "\n");
+            put(zip, "REVIEW.md", "# Review this bundle\n\nRun `git apply --check changes.patch` in the exact analyzed checkout, review the patch, then `git apply changes.patch`. Use a branch and run your own tests. A Spring profile, when included, is optional and requires review. HTTP smoke tests do not validate Socket.IO events or real-time media.\n\n" + String.join("\n\n", notes) + "\n");
             for (var entry : changes.entrySet()) put(zip, "files/" + entry.getKey(), entry.getValue());
         }
         return new Result(report, new ArrayList<>(changes.keySet()), notes, patch.toString(), Base64.getEncoder().encodeToString(bytes.toByteArray()));
@@ -87,7 +87,7 @@ public class BundleExporter {
             return text.toString();
         } catch (NoSuchAlgorithmException e) { throw new IllegalStateException(e); }
     }
-    private String markdown(Report report, List<String> notes) {
+    private String markdown(Report report, List<String> notes, boolean spring) {
         var text = new StringBuilder("# ScalePath assessment\n\nCapacity is unverified. This is a static, rule-guided assessment, not a benchmark.\n\n## Current architecture\n\n```mermaid\n" + report.architecture().mermaid() + "```\n\n## Demand scenarios\n\n");
         report.scenarios().forEach(s -> text.append("- ").append(s.name()).append(": ").append(s.estimatedPeakRps()).append(" estimated peak RPS.\n"));
         text.append("\n## Assumptions\n\n"); report.assumptions().forEach(a -> text.append("- ").append(a).append('\n'));
@@ -98,7 +98,10 @@ public class BundleExporter {
             text.append("\nReference: ").append(r.guidance().source()).append("\n\n");
         });
         text.append("## Generated patch notes\n\n"); notes.forEach(n -> text.append("- ").append(n).append('\n'));
-        text.append("\n## Architecture after the patch\n\nThe component topology is unchanged. Eligible collection endpoints become bounded Page queries; the optional profile caps page size. No additional service or database is implied.\n\n## Review and validate\n\n1. Check fingerprints against the analyzed source.\n2. Run `git apply --check changes.patch`, inspect, and apply on a branch.\n3. Update affected clients for the Page response; run repository tests.\n4. Activate `scalepath` profile; verify size=100000 is capped to 100, stable sort, and authorization.\n5. Run the k6 smoke script only against an environment you control, then implement a representative load mix.\n6. Measure database and application limits before adding replicas, caching, queues, or partitions.\n");
+        text.append("\n## Architecture after the patch\n\nThe component topology is unchanged. No additional service or database is implied.\n\n## Review and validate\n\n1. Check fingerprints against the analyzed source.\n2. Run `git apply --check changes.patch`, inspect, and apply on a branch.\n");
+        if (spring) text.append("3. Review any Page response change and update clients. If the optional Spring profile is included, activate it after review and verify the page cap, ordering, and authorization.\n");
+        else text.append("3. This bundle adds assessment and HTTP validation artifacts; it does not rewrite JavaScript application code or provision services.\n");
+        text.append("4. Run repository tests. Use the HTTP smoke script only against a controlled environment. It does not exercise Socket.IO event semantics, messaging, or media calls.\n5. Implement representative protocol-specific tests and measure shared state, provider quotas, and application limits before changing deployment topology.\n");
         return text.toString();
     }
     private String loadTest(Report report) {

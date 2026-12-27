@@ -2,9 +2,9 @@
 
 [![Build and verify generated changes](https://github.com/shibang-das/scalepath/actions/workflows/ci.yml/badge.svg)](https://github.com/shibang-das/scalepath/actions/workflows/ci.yml)
 
-**Understand your Spring architecture. Plan the next stage of scale. Review a concrete patch.**
+**Understand your repository architecture. Plan the next stage of scale. Review a concrete patch.**
 
-ScalePath is a small Java 17 / Spring Boot product that analyzes a Spring Maven repository, maps its components, retrieves relevant engineering guidance, and exports changes you can inspect and apply on a branch. It runs locally without API keys, a vector database, or hosted AI services.
+ScalePath is a small Java 17 / Spring Boot product that analyzes Java/Spring, Node.js, and browser JavaScript/TypeScript repositories, maps its components, retrieves relevant engineering guidance, and exports changes you can inspect and apply on a branch. It runs locally without API keys, a vector database, or hosted AI services.
 
 ## Run it
 
@@ -68,7 +68,7 @@ ZIP / public GitHub → source AST + Maven dependencies → evidence-backed grap
               deterministic scaling assessment + candidate patch
 ```
 
-The knowledge base is [rules.json](src/main/resources/knowledge/rules.json). Each original rule includes applicability, a recommendation, tradeoffs, validation, and an official reference. Retrieved context and scores are visible in the report. This is **local lexical retrieval plus deterministic synthesis**, without embeddings or an LLM. It is intentionally narrow: the initial four rule families cover bounded reads, database connection budgets, HTTP session state, and capacity baselines.
+The knowledge base is [rules.json](src/main/resources/knowledge/rules.json). Each original rule includes applicability, a recommendation, tradeoffs, validation, and an official reference. Retrieved context and scores are visible in the report. This is **local lexical retrieval plus deterministic synthesis**, without embeddings or an LLM. It is intentionally narrow: the eight rule families cover bounded reads, database connection budgets, HTTP session state, capacity baselines, Socket.IO replication, room state, media capacity, and managed messaging.
 
 See [architecture and design choices](docs/ARCHITECTURE.md) for extraction limits, exact rewrite conditions, and deployment boundaries.
 
@@ -104,9 +104,9 @@ The test suite covers extraction evidence, demand calculations, retrieval releva
 
 ## Limits and data handling
 
-- Spring/Maven and Java class/interface analysis; no Gradle, Kotlin, full symbol solver, runtime tracing, or infrastructure discovery yet.
-- ZIP limit: 10 MB compressed, 24 MB expanded, 4,000 entries, 512 KB per entry, and 1,000 selected source files. Exclude build artifacts, vendor folders, and binaries.
-- Only Java sources and Maven dependency declarations are analyzed; standard test directories, configuration files, and README instructions are excluded. Submitted code is never executed.
+- Java class/interface analysis plus heuristic JavaScript/TypeScript, HTML, and EJS module analysis. Web analysis is not a full AST or runtime trace; Gradle dependency extraction, Kotlin, dynamic imports, and infrastructure discovery are not implemented.
+- ZIP limit: 10 MB compressed, 24 MB expanded across all entries, 4,000 entries, and 1,000 selected source files. Unrelated files are streamed past without buffering. Supported source files over 512 KB are skipped with coverage warnings. Exclude build output and large assets to stay within the aggregate archive budget.
+- Only Java/web source files, Maven dependency declarations, and package.json runtime metadata are analyzed; standard test directories, configuration files, and README instructions are excluded. Submitted code is never executed.
 - Processing is transient, without a database or application-level source persistence. The servlet container may spool multipart uploads temporarily. Generated patches contain the source of changed files; treat downloads accordingly.
 - GitHub URLs point to current `HEAD`, which can move. The bundle includes fingerprints of analyzed source text for review.
 - Binds to `127.0.0.1:8080` by default. **This is a local workbench without authentication.** Add authentication, isolation, quotas, and worker infrastructure before hosting it publicly. A public source repository is not a publicly deployed service.
@@ -114,3 +114,9 @@ The test suite covers extraction evidence, demand calculations, retrieval releva
 ## Next steps
 
 Add AST symbol resolution and endpoint/transaction traces; support service-layer pagination; collect query plans and telemetry; expand the curated corpus; introduce optional grounded LLM explanations; and create opt-in target-repository pull requests after validation.
+
+## Web and real-time repositories
+
+Express imports, Node/ES module imports, HTML/EJS script references, and Agora RTC/RTM SDK creation markers produce a heuristic architecture graph with file/line evidence. Socket.IO and Agora findings retrieve protocol-specific scaling guidance. Browser-only apps need no pom.xml or package.json. Bundled SDKs over 512 KB are skipped with visible coverage warnings; images and lockfiles are ignored.
+
+Web exports add assessment and HTTP validation artifacts, without rewriting application code or adding Spring configuration. HTTP RPS does not describe concurrent sockets, room fan-out, video bitrate, or participant-minutes. These require separate workload models and protocol-specific tests. No submitted JavaScript is executed.

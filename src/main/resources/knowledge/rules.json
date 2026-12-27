@@ -34,5 +34,41 @@
     "tradeoff": "Synthetic tests can overstate capacity when they omit authentication, writes, skew, external APIs, or realistic data. A one-endpoint smoke test is not a capacity certification.",
     "validation": "Run the exported k6 smoke script first, then extend it with authenticated flows, realistic reads and writes, gradual load increases, and failure tests in an isolated environment.",
     "source": "https://grafana.com/docs/k6/latest/using-k6/thresholds/"
+  },
+  {
+    "id": "socketio-scale", "title": "Plan Socket.IO connections across server instances",
+    "tags": ["socketio", "scale", "socket", "connections", "adapter", "realtime", "replicas"],
+    "appliesWhen": "A server imports Socket.IO. Source analysis does not establish its existing adapter or deployment setup.",
+    "recommendation": "Measure concurrent connections and event fan-out. Before adding instances, select a compatible cross-instance adapter and configure session affinity when HTTP long-polling is enabled. Keep room/application state separate from message delivery; an adapter does not persist game state.",
+    "tradeoff": "A shared adapter adds infrastructure and failure modes. WebSocket-only transport changes fallback behavior. Adding replicas alone cannot synchronize application state.",
+    "validation": "Connect clients to different instances, verify room-scoped events, test reconnection and instance failure, and measure event latency, event-loop lag, memory per connection, and adapter traffic.",
+    "source": "https://socket.io/docs/v4/using-multiple-nodes/"
+  },
+  {
+    "id": "realtime-state", "title": "Isolate room state and define ownership before scaling",
+    "tags": ["realtime", "state", "room", "game", "chess", "players", "socketio", "persistence"],
+    "appliesWhen": "Module-level state appears in a Socket.IO server. Inspect its intended lifetime, isolation, and persistence requirements.",
+    "recommendation": "Scope state to a room or game identifier and define one authoritative owner for updates. Decide which state requires durable storage and recovery. Enforce ordered, validated updates and use room-targeted broadcasts where appropriate.",
+    "tradeoff": "Room routing and durable state require lifecycle and consistency decisions. A shared message adapter does not resolve concurrent writes or restart recovery.",
+    "validation": "Exercise multiple independent rooms, simultaneous actions, disconnect/rejoin, and process restart. Verify room isolation and recovery without applying events twice.",
+    "source": "https://socket.io/docs/v4/rooms/"
+  },
+  {
+    "id": "media-capacity", "title": "Size real-time media separately from web requests",
+    "tags": ["media", "capacity", "agora", "rtc", "video", "bitrate", "participants", "room"],
+    "appliesWhen": "A browser module creates an Agora RTC client. The account's actual limits, SDK version support, and production media profile require independent checks.",
+    "recommendation": "Model peak concurrent participants, publishers per room, subscriptions, call duration, bitrate, and participant-minutes. Validate provider quotas and cost against that profile. Review token issuance and expiry, room authorization, and selective subscriptions. HTTP RPS scenarios do not size video delivery.",
+    "tradeoff": "Higher video quality and more subscribed streams increase bandwidth, device load, and service usage. Managed media shifts capacity planning toward provider limits, service configuration, and client performance.",
+    "validation": "Use authorized test accounts to check join/publish/subscribe, reconnect, token expiry, network degradation, and large-room device behavior. Record media quality and service usage; the exported HTTP smoke test does not exercise media.",
+    "source": "https://docs.agora.io/en/realtime-media/rtc"
+  },
+  {
+    "id": "realtime-service", "title": "Validate managed messaging quotas and reconnect behavior",
+    "tags": ["realtime", "service", "agora", "rtm", "messaging", "quotas", "reconnection"],
+    "appliesWhen": "A browser module creates an Agora RTM client. Quotas and behavior must be checked for the actual account and SDK version.",
+    "recommendation": "Model concurrent messaging clients, room sizes, message frequency, and presence updates separately from HTTP traffic. Validate the deployed SDK's quotas, authentication lifecycle, and reconnect behavior. Define which messages need durable history or replay.",
+    "tradeoff": "Presence and chat fan-out can dominate traffic. Persistence, deduplication, moderation, and delivery guarantees may require an application backend beyond the browser SDK.",
+    "validation": "Test multiple rooms, bursty messages, duplicate events, reconnects, token renewal, and provider failures using an approved test environment.",
+    "source": "https://docs.agora.io/en/realtime-media/rtm"
   }
 ]

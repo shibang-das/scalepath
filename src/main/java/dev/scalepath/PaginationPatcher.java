@@ -14,6 +14,8 @@ import static dev.scalepath.Models.*;
 public class PaginationPatcher {
     public record Rewrite(Map<String, String> files, List<String> notes) {}
     public Rewrite rewrite(SourceBundle bundle) {
+        if (bundle.files().keySet().stream().noneMatch(path -> path.endsWith(".java")))
+            return new Rewrite(Map.of(), List.of("Web analysis exports architecture, scaling guidance, and validation scaffolding. Automatic application-source rewrites currently support Java/JPA pagination only."));
         var units = new LinkedHashMap<String, CompilationUnit>();
         var parser = new JavaParser();
         bundle.files().forEach((path, source) -> {

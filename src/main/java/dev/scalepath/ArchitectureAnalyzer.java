@@ -25,6 +25,7 @@ public class ArchitectureAnalyzer {
                 readDependencies(file.getValue(), dependencies, warnings, file.getKey());
                 continue;
             }
+            if (!file.getKey().endsWith(".java")) continue;
             var parsed = parser.parse(file.getValue());
             if (!parsed.isSuccessful()) { warnings.add("Could not fully parse " + file.getKey() + "; excluded from graph."); continue; }
             var declarations = parsed.getResult().orElseThrow().findAll(ClassOrInterfaceDeclaration.class);
@@ -71,7 +72,8 @@ public class ArchitectureAnalyzer {
             var evidence = components.stream().filter(c -> c.kind().equals("controller")).findFirst().orElseThrow().evidence();
             findings.add(new Finding("load-validation", "Establish a capacity baseline", List.of(evidence)));
         }
-        warnings.add("Edges use unambiguous simple type names; reflection, runtime wiring, SQL, and cross-repository calls are not resolved.");
+        new WebArchitectureAnalyzer().contribute(bundle, components, edges, findings, dependencies, warnings);
+        if (!types.isEmpty()) warnings.add("Java edges use unambiguous simple type names; reflection, runtime wiring, SQL, and cross-repository calls are not resolved.");
         if (components.size() > 80) warnings.add("Diagram is limited to the first 80 components; the JSON graph retains all components.");
         return new Architecture(components, edges, findings, new ArrayList<>(dependencies), warnings, mermaid(components, edges), bundle.files().size());
     }

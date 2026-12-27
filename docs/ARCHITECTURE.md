@@ -28,7 +28,7 @@ The analyzer identifies class/interface declarations and Spring annotations. It 
 
 `KnowledgeBase` tokenizes original engineering guidance and uses BM25 with k1=1.2 and b=0.75 to rank documents. A finding supplies its rule ID, title, and evidence details as the query. `PlanningService` generates a structured recommendation only when the matching applicability rule appears in retrieved context. Context scores, source references, conditions, tradeoffs, and validation steps stay in the response.
 
-This is a small lexical retrieval and deterministic synthesis implementation. It does not use embeddings or an LLM and does not invent narrative about unobserved infrastructure. The initial corpus covers bounded reads, connection budgets, session state, and baseline validation. Adding rules also requires adding an evidence-producing detector; text similarity alone cannot establish applicability.
+This is a small lexical retrieval and deterministic synthesis implementation. It does not use embeddings or an LLM and does not invent narrative about unobserved infrastructure. The corpus covers bounded reads, connection budgets, session state, baseline validation, Socket.IO delivery and room state, media capacity, and managed messaging. Adding rules also requires adding an evidence-producing detector; text similarity alone cannot establish applicability.
 
 ## Capacity scenarios
 
@@ -44,6 +44,12 @@ The trusted catalog verification script checks `git apply --check`, applies the 
 
 ## Boundaries and deployment
 
-The default bind address is loopback. There is no authentication or multi-tenant isolation: do not expose it as a public service as-is. ZIPs are bounded by entry count, expanded size, and per-file size. Paths are checked for traversal. Maven XML rejects DTDs and external entities. Public repository fetches use a fixed GitHub codeload origin without redirects and a bounded body subscriber. Analyses are limited to two concurrent requests per process. Uploaded source is discarded after the request; responses and exported source patches live in the user's browser/downloads. Multipart handling can temporarily spool uploads under the servlet container's normal behavior.
+The default bind address is loopback. There is no authentication or multi-tenant isolation: do not expose it as a public service as-is. ZIPs are bounded by entry count and total expanded size, including ignored entries. Only supported source files are buffered; files above 512 KB are skipped with coverage warnings. Paths are checked for traversal. Maven XML rejects DTDs and external entities. Public repository fetches use a fixed GitHub codeload origin without redirects and a bounded body subscriber. Analyses are limited to two concurrent requests per process. Uploaded source is discarded after the request; responses and exported source patches live in the user's browser/downloads. Multipart handling can temporarily spool uploads under the servlet container's normal behavior.
 
 An internet-facing version needs authentication, tenant isolation, durable asynchronous jobs, quotas, network egress controls, isolated processing workers, a documented retention policy, and deployment monitoring. Running submitted repositories or arbitrary model-generated commands is outside this MVP.
+
+## Web module analysis
+
+A Java-implemented source-text analyzer contributes JavaScript/TypeScript, HTML, and EJS module nodes, literal import and script-reference edges, and explicitly inferred Agora services. Package metadata supplies runtime dependency names. This is heuristic extraction, not a JavaScript parser or deployed topology discovery. Commented integrations are excluded; dynamic imports and cross-script globals may be unresolved.
+
+Socket.IO server imports and module-level state candidates trigger separate scaling rules for connection delivery and state ownership. Agora RTC and RTM client creation trigger media-capacity and managed-messaging rules. Bundles for web-only sources contain guidance and HTTP validation scaffolding, without JPA rewrites or a Spring profile.

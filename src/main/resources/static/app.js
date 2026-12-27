@@ -59,10 +59,11 @@ function render(data) {
 }
 function renderGraph(a) {
   const graph = $('graph'); graph.replaceChildren();
-  const kinds = ['controller','service','repository','database'];
+  const web = a.components.some(c=>['client','external','library'].includes(c.kind));
+  const kinds = web ? ['client','controller','service','external'] : ['controller','service','repository','database'];
   const nodes = [...a.components.filter(c=>kinds.includes(c.kind)),...a.components.filter(c=>!kinds.includes(c.kind))].slice(0,32);
   const columns = [[],[],[],[]];
-  nodes.forEach(c=>columns[Math.max(0,kinds.indexOf(c.kind))].push(c));
+  nodes.forEach(c=>{ let column=kinds.indexOf(c.kind); if(column<0)column=web?(c.kind==='library'?3:2):0; columns[column].push(c); });
   const height = Math.max(245, ...columns.map(c=>c.length*88+40)); graph.style.height = `${height}px`;
   const width = 650, positions = new Map();
   columns.forEach((items,col)=>items.forEach((c,row)=>positions.set(c.id,{x:18+col*160,y:25+row*88})));
