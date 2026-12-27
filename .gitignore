@@ -1,0 +1,12 @@
+target/
+.idea/
+.vscode/
+*.iml
+.env*
+!.env.example
+*.pem
+*.key
+*.p12
+*.jks
+.DS_Store
+work/
