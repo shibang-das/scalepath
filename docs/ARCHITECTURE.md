@@ -2,9 +2,15 @@
 
 ScalePath is a local Spring Boot monolith. It has no database, hosted AI dependency, frontend package manager, or external browser scripts.
 
+The web workbench and [MCP interface](MCP.md) share the same source reader, analyzers, planner, and patch generator. MCP additionally provides a bounded in-memory snapshot workspace and AST-assisted lexical code retrieval.
+
 ```mermaid
 flowchart LR
     UI[Browser workbench] --> API[AnalysisController]
+    Agent[Local MCP client] --> MCP[Spring AI Streamable HTTP tools]
+    MCP --> Workspace[Expiring source / code-index snapshots]
+    MCP --> Reader
+    Workspace --> Graph
     API --> Reader[Bounded ZIP / public GitHub reader]
     Reader --> Source[Ephemeral source bundle]
     Source --> AST[JavaParser + hardened Maven XML parser]
@@ -44,7 +50,11 @@ The trusted catalog verification script checks `git apply --check`, applies the 
 
 ## Boundaries and deployment
 
-The default bind address is loopback. There is no authentication or multi-tenant isolation: do not expose it as a public service as-is. ZIPs are bounded by entry count and total expanded size, including ignored entries. Only supported source files are buffered; files above 512 KB are skipped with coverage warnings. Paths are checked for traversal. Maven XML rejects DTDs and external entities. Public repository fetches use a fixed GitHub codeload origin without redirects and a bounded body subscriber. Analyses are limited to two concurrent requests per process. Uploaded source is discarded after the request; responses and exported source patches live in the user's browser/downloads. Multipart handling can temporarily spool uploads under the servlet container's normal behavior.
+The default bind address is loopback. REST endpoints are unauthenticated, and neither interface has multi-tenant isolation: do not expose this application as a public service as-is. ZIPs are bounded by entry count and total expanded size, including ignored entries. Only supported source files are buffered; files above 512 KB are skipped with coverage warnings. Paths are checked for traversal. Maven XML rejects DTDs and external entities. Public repository fetches use a fixed GitHub codeload origin without redirects and a bounded body subscriber. REST analysis allows two concurrent requests; MCP has a separate two-operation analysis/transformation limit. REST-uploaded source is discarded after the request; responses and exported source patches live in the user's browser/downloads. Multipart handling can temporarily spool uploads under the servlet container's normal behavior.
+
+The preceding request-scoped behavior applies to REST analysis. MCP intentionally retains snapshots for follow-up tool calls: up to four analyses, an estimated 64 MiB source/index budget, 15-minute expiry, and bounded patch artifacts. Expiry is enforced on access and scheduled cleanup; IDs are lost on shutdown. MCP clients share one trusted local workspace. The MCP endpoint checks loopback clients, Host and Origin and can require a bearer token; REST endpoints are still unauthenticated. The interface does not read arbitrary local files or execute input code.
+
+`PatchValidator` applies only ScalePath's generated full-file hunks to an isolated in-memory source copy. It checks exact preimages, traversal, collisions, transformation identity, and Java syntax. This is distinct from the existing CI fixture check that compiles and behavior-tests the trusted sample. MCP never builds a submitted repository.
 
 An internet-facing version needs authentication, tenant isolation, durable asynchronous jobs, quotas, network egress controls, isolated processing workers, a documented retention policy, and deployment monitoring. Running submitted repositories or arbitrary model-generated commands is outside this MVP.
 

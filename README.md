@@ -24,6 +24,8 @@ On Windows PowerShell:
 
 Open [http://127.0.0.1:8080](http://127.0.0.1:8080) and click **Try the sample catalog**. Or enter a public `owner/repository` / GitHub URL, or upload a source ZIP from the repository root. The first build needs internet access to download Maven and dependencies. Use your normal Maven proxy/settings if your organization requires them.
 
+The same process also exposes **seven MCP tools at `http://127.0.0.1:8080/mcp`** for local AI coding clients. See [MCP setup and tool reference](docs/MCP.md) for client examples, source search, snapshot retention, and validation limits. MCP uses Spring AI 1.1.8 with Streamable HTTP; the web workbench remains available.
+
 ## What you get
 
 | View | Output |
@@ -32,6 +34,7 @@ Open [http://127.0.0.1:8080](http://127.0.0.1:8080) and click **Try the sample c
 | Scaling plan | Demand scenarios for 10,000 and 1 million daily active users, your own workload, evidence-backed recommendations with conditions and tradeoffs |
 | Review changes | Inspectable unified patch, downloadable bundle, source fingerprints, original engineering references, k6 smoke test, optional Spring profile |
 | Supported code rewrite | A conservative direct controller-to-JPA `findAll()` rewrite into a bounded, ID-sorted `Page` endpoint |
+| MCP tools | Repository analysis, paginated dependencies/findings, cited code search, scaling plans, patch generation, and isolated static validation |
 
 User counts describe **daily active users**, not registered or concurrent users. Peak requests/second are estimated from explicit assumptions. Capacity, bottleneck severity, server counts, and production readiness remain unverified until measured.
 
@@ -100,16 +103,16 @@ python scripts/verify_demo.py
 
 The second command requires Python 3.10+, Git, and Maven on PATH (or `--maven /path/to/mvn`). It starts the built JAR temporarily, requests the bundled demo, applies the actual exported patch in an isolated directory under `work/`, and tests the changed Spring endpoint against H2. It verifies a default size of 20, a maximum size of 100, stable next-page ordering, and patch applicability with Windows CRLF source. **It only builds the trusted bundled demo.** Verification artifacts remain under ignored `work/` for inspection.
 
-The test suite covers extraction evidence, demand calculations, retrieval relevance, malformed Java, XML external-entity rejection, archive traversal and size limits, input validation, ZIP/API flows, output bundles, and rewrite exclusions. GitHub Actions runs the suite and generated-patch integration check on Java 17.
+The test suite covers extraction evidence, demand calculations, retrieval relevance, malformed Java, XML external-entity rejection, archive traversal and size limits, input validation, ZIP/API flows, output bundles, and rewrite exclusions. A real MCP Java SDK client also initializes the Streamable HTTP connection, discovers all seven tools, and executes the analysis-to-validation workflow. GitHub Actions runs the suite and generated-patch integration check on Java 17.
 
 ## Limits and data handling
 
 - Java class/interface analysis plus heuristic JavaScript/TypeScript, HTML, and EJS module analysis. Web analysis is not a full AST or runtime trace; Gradle dependency extraction, Kotlin, dynamic imports, and infrastructure discovery are not implemented.
 - ZIP limit: 10 MB compressed, 24 MB expanded across all entries, 4,000 entries, and 1,000 selected source files. Unrelated files are streamed past without buffering. Supported source files over 512 KB are skipped with coverage warnings. Exclude build output and large assets to stay within the aggregate archive budget.
 - Only Java/web source files, Maven dependency declarations, and package.json runtime metadata are analyzed; standard test directories, configuration files, and README instructions are excluded. Submitted code is never executed.
-- Processing is transient, without a database or application-level source persistence. The servlet container may spool multipart uploads temporarily. Generated patches contain the source of changed files; treat downloads accordingly.
+- REST processing is request-scoped, without a database or application-level source persistence. MCP retains bounded, in-memory source/index snapshots for up to 15 minutes, with expiry checks, scheduled cleanup, and earlier eviction under budget pressure. All local MCP clients share that trusted workspace. The servlet container may spool multipart uploads temporarily. Generated patches contain the source of changed files; treat downloads accordingly.
 - GitHub URLs point to current `HEAD`, which can move. The bundle includes fingerprints of analyzed source text for review.
-- Binds to `127.0.0.1:8080` by default. **This is a local workbench without authentication.** Add authentication, isolation, quotas, and worker infrastructure before hosting it publicly. A public source repository is not a publicly deployed service.
+- Binds to `127.0.0.1:8080` by default. **The REST workbench remains unauthenticated.** MCP enforces loopback access and Origin/Host checks, with optional `SCALEPATH_MCP_TOKEN` bearer authentication. This is not a multi-user service. Add authentication, isolation, quotas, and worker infrastructure before public hosting. A public source repository is not a publicly deployed service.
 
 ## Next steps
 
