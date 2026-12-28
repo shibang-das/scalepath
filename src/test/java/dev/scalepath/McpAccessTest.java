@@ -20,6 +20,9 @@ class McpAccessTest {
         assertThat(allowed(filter, opaque)).isFalse();
         var rest = request("/api/health"); rest.setRemoteAddr("192.0.2.1");
         assertThat(allowed(filter, rest)).isTrue();
+        var tokenFilter = new McpAccessFilter("/mcp", "test-token");
+        assertThat(allowed(tokenFilter, request("/%6dcp"))).isFalse();
+        assertThat(allowed(tokenFilter, request("/mcp;parameter=value"))).isFalse();
     }
     private MockHttpServletRequest request(String path) {
         var request = new MockHttpServletRequest("POST", path);

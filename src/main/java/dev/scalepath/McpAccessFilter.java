@@ -26,7 +26,15 @@ public class McpAccessFilter extends OncePerRequestFilter {
         this.token = token.isBlank() ? new byte[0] : ("Bearer " + token).getBytes(StandardCharsets.UTF_8);
     }
     @Override protected boolean shouldNotFilter(HttpServletRequest request) {
-        return !request.getRequestURI().equals(request.getContextPath() + endpoint);
+        // Servlet routing uses decoded paths. Guard the same endpoint even when its URL
+        // is percent-encoded or includes path parameters; never compare only the raw URI.
+        String path = request.getServletPath();
+        if (path.isEmpty()) {
+            try { path = URI.create(request.getRequestURI()).getPath().substring(request.getContextPath().length()); }
+            catch (IllegalArgumentException | IndexOutOfBoundsException ex) { return false; }
+        }
+        path = path.replaceAll(";[^/]*", "");
+        return !path.equals(endpoint) && !path.equals(endpoint + "/");
     }
     @Override protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain) throws IOException, ServletException {
         response.setHeader("Cache-Control", "no-store");

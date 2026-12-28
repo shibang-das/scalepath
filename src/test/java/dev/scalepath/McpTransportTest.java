@@ -54,6 +54,8 @@ class McpTransportTest {
         var target = URI.create("http://127.0.0.1:" + port + "/mcp");
         var unauthenticated = client.send(HttpRequest.newBuilder(target).GET().build(), HttpResponse.BodyHandlers.ofString());
         assertThat(unauthenticated.statusCode()).isEqualTo(401);
+        var encoded = client.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/%6dcp")).GET().build(), HttpResponse.BodyHandlers.ofString());
+        assertThat(encoded.statusCode()).isEqualTo(401);
         var foreign = client.send(HttpRequest.newBuilder(target).header("Authorization", "Bearer mcp-test-token").header("Origin", "https://untrusted.example").GET().build(), HttpResponse.BodyHandlers.ofString());
         assertThat(foreign.statusCode()).isEqualTo(403);
     }
