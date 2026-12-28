@@ -12,6 +12,9 @@ public class PlanningService {
 
     public Report plan(SourceBundle bundle, Workload workload) {
         var architecture = analyzer.analyze(bundle);
+        return plan(bundle.name(), architecture, workload);
+    }
+    public Report plan(String repository, Architecture architecture, Workload workload) {
         var grouped = new LinkedHashMap<String, List<Finding>>();
         architecture.findings().forEach(f -> grouped.computeIfAbsent(f.ruleId(), k -> new ArrayList<>()).add(f));
         var recommendations = new ArrayList<Recommendation>();
@@ -25,7 +28,7 @@ public class PlanningService {
         });
         var scenarios = List.of(scenario("10,000 daily active users", 10000, workload), scenario("1 million daily active users", 1000000, workload),
                 new Scenario("Your workload", workload, round(workload.peakRps()), "Estimated demand; capacity unverified"));
-        return new Report(bundle.name(), architecture, scenarios, workload, recommendations, List.of(
+        return new Report(repository, architecture, scenarios, workload, recommendations, List.of(
                 "Users means daily active users, not registered users or simultaneous connections.",
                 "Peak RPS = daily active users × requests per user per day ÷ 86,400 × peak multiplier.",
                 "The same request intensity and peak multiplier are used in all scenarios; workload mix and data size are not modeled.",

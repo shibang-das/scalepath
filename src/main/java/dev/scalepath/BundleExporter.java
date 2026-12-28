@@ -12,11 +12,12 @@ import static dev.scalepath.Models.*;
 @Service
 public class BundleExporter {
     public record Result(Report report, List<String> changedFiles, List<String> changeNotes, String patch, String bundleBase64) {}
+    public record ChangeSet(Map<String, String> files, List<String> notes, String patch) {}
     private final PaginationPatcher patcher;
     private final ObjectMapper mapper;
     public BundleExporter(PaginationPatcher patcher, ObjectMapper mapper) { this.patcher = patcher; this.mapper = mapper; }
 
-    public Result export(SourceBundle source, Report report) throws IOException {
+    public ChangeSet preview(SourceBundle source, Report report) throws IOException {
         var rewrite = patcher.rewrite(source);
         var changes = new TreeMap<>(rewrite.files());
         String prefix = ".scalepath/";
@@ -48,13 +49,19 @@ public class BundleExporter {
         });
         var patch = new StringBuilder();
         changes.forEach((path, text) -> patch.append(diff(path, source.files().get(path), text)));
+        return new ChangeSet(Collections.unmodifiableMap(changes), List.copyOf(notes), patch.toString());
+    }
+    public Result export(SourceBundle source, Report report) throws IOException {
+        var preview = preview(source, report);
+        var changes = preview.files();
+        var notes = preview.notes();
         var bytes = new ByteArrayOutputStream();
         try (var zip = new ZipOutputStream(bytes, StandardCharsets.UTF_8)) {
-            put(zip, "changes.patch", patch.toString());
+            put(zip, "changes.patch", preview.patch());
             put(zip, "REVIEW.md", "# Review this bundle\n\nRun `git apply --check changes.patch` in the exact analyzed checkout, review the patch, then `git apply changes.patch`. Use a branch and run your own tests. A Spring profile, when included, is optional and requires review. HTTP smoke tests do not validate Socket.IO events or real-time media.\n\n" + String.join("\n\n", notes) + "\n");
             for (var entry : changes.entrySet()) put(zip, "files/" + entry.getKey(), entry.getValue());
         }
-        return new Result(report, new ArrayList<>(changes.keySet()), notes, patch.toString(), Base64.getEncoder().encodeToString(bytes.toByteArray()));
+        return new Result(report, new ArrayList<>(changes.keySet()), notes, preview.patch(), Base64.getEncoder().encodeToString(bytes.toByteArray()));
     }
     private void put(ZipOutputStream zip, String path, String value) throws IOException {
         var entry = new ZipEntry(path); entry.setTime(0); zip.putNextEntry(entry); zip.write(value.getBytes(StandardCharsets.UTF_8)); zip.closeEntry();

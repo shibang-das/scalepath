@@ -3,7 +3,6 @@ package dev.scalepath;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import org.springframework.http.*;
-import org.springframework.core.io.ClassPathResource;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
@@ -22,9 +21,10 @@ public class AnalysisController {
     private final PlanningService planner;
     private final BundleExporter exporter;
     private final KnowledgeBase knowledge;
+    private final DemoRepository demo;
     private final Semaphore slots = new Semaphore(2);
-    public AnalysisController(RepositoryReader reader, PlanningService planner, BundleExporter exporter, KnowledgeBase knowledge) {
-        this.reader = reader; this.planner = planner; this.exporter = exporter; this.knowledge = knowledge;
+    public AnalysisController(RepositoryReader reader, PlanningService planner, BundleExporter exporter, KnowledgeBase knowledge, DemoRepository demo) {
+        this.reader = reader; this.planner = planner; this.exporter = exporter; this.knowledge = knowledge; this.demo = demo;
     }
     @GetMapping("/health") public Map<String, String> health() { return Map.of("status", "ok", "version", "0.1.0"); }
     @GetMapping("/rules") public List<Rule> rules() { return knowledge.rules(); }
@@ -62,11 +62,7 @@ public class AnalysisController {
         return ResponseEntity.ok().header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=sample-catalog.zip").body(bytes.toByteArray());
     }
     SourceBundle demoSource() throws IOException {
-        var files = new TreeMap<String, String>();
-        for (String path : List.of("pom.xml", "src/main/java/demo/CatalogApplication.java", "src/main/java/demo/Product.java", "src/main/java/demo/ProductRepository.java", "src/main/java/demo/CatalogController.java")) {
-            try (var stream = new ClassPathResource("demo/" + path + ".txt").getInputStream()) { files.put(path, new String(stream.readAllBytes(), StandardCharsets.UTF_8)); }
-        }
-        return new SourceBundle("Built-in sample catalog", files, List.of("Demo source is an intentionally minimal Spring JPA catalog, not production telemetry."));
+        return demo.source();
     }
     private BundleExporter.Result analyze(SourceBundle source, Workload workload) throws IOException { return exporter.export(source, planner.plan(source, workload)); }
     private void acquire() { if (!slots.tryAcquire()) throw new BusyException(); }
